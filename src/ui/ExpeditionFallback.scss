@@ -1,0 +1,83 @@
+@use "../tokens";
+
+.everest-fallback {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  // Room for the docked climb bar; --climb-height is its measured height.
+  padding-bottom: calc(clamp(1.25rem, 4vw, 3rem) + var(--climb-height, 10rem));
+  background:
+    radial-gradient(ellipse at 70% 0%, rgba(80, 120, 170, 0.25), transparent 60%),
+    linear-gradient(to bottom, tokens.$sky, tokens.$bg 70%);
+  color: tokens.$text;
+  font-family: tokens.$font;
+
+  &__header {
+    max-width: 960px;
+    margin: 0 auto 0.75rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+
+  &__kana { font-size: 0.9rem; color: tokens.$muted; }
+
+  &__title {
+    margin: 0;
+    font-size: clamp(2rem, 6vw, 3.6rem);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+
+  &__sub {
+    margin: 0;
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    color: tokens.$muted;
+    text-transform: uppercase;
+  }
+
+  &__notice {
+    margin: 0.8rem 0 0.4rem;
+    max-width: 60ch;
+    font-size: 0.82rem;
+    line-height: 1.6;
+  }
+
+  &__body {
+    max-width: 960px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(0, 1.4fr);
+    gap: 1.25rem;
+    align-items: start;
+
+    @media (max-width: 760px) { grid-template-columns: 1fr; }
+  }
+
+  &__attribution {
+    max-width: 960px;
+    margin: 1.5rem auto 0;
+    font-size: 0.68rem;
+    line-height: 1.6;
+    color: tokens.$muted;
+  }
+}
+
+
+.everest-fallback__column {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.everest-fallback__actions {
+  max-width: 960px;
+  margin: 0 auto 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}

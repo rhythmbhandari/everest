@@ -1,0 +1,433 @@
+@use "../tokens";
+
+// Everest Downhill: a full-screen canvas with one overlay at a time (start,
+// pause or finish card), or the HUD and touch controls while riding.
+
+$gap: 12px;
+$safe-top: env(safe-area-inset-top, 0px);
+$safe-bottom: env(safe-area-inset-bottom, 0px);
+$safe-left: env(safe-area-inset-left, 0px);
+$safe-right: env(safe-area-inset-right, 0px);
+
+.downhill {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #a9c9e6;
+  color: tokens.$text;
+  font-family: tokens.$font;
+  // No pull-to-refresh, text selection or double-tap zoom mid-run.
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+
+  // Headings keep the page font instead of the browser default.
+  h1, h2, h3 { font-family: inherit; }
+
+  &--fallback {
+    position: static;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: $gap;
+    box-sizing: border-box;
+    background: tokens.$bg;
+    overflow: auto;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+.downhill-stage {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  touch-action: none;
+}
+
+.downhill-canvas { width: 100%; height: 100%; }
+
+.downhill-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// Buttons and links styled as buttons.
+.downhill-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0.5rem 1rem;
+  border: 1px solid tokens.$border;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: tokens.$text;
+  font: inherit;
+  font-size: 0.82rem;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover { background: rgba(255, 255, 255, 0.16); }
+  &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: 2px; }
+  @media (pointer: coarse) { min-height: 44px; }
+
+  &--primary {
+    background: tokens.$accent;
+    border-color: tokens.$accent;
+    color: #1a1206;
+    font-weight: 700;
+    font-size: 0.95rem;
+    &:hover { background: tokens.$accent-hover; }
+  }
+
+  &--quiet {
+    border-color: transparent;
+    background: none;
+    color: tokens.$muted;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    &:hover { color: tokens.$text; background: rgba(255, 255, 255, 0.06); }
+  }
+}
+
+// Start, pause, finish and fallback cards. The body scrolls; the actions
+// stay pinned at the bottom of the card, so the main action is on screen at
+// every size.
+.downhill-screen {
+  position: absolute;
+  z-index: 2;
+  top: calc($gap + $safe-top);
+  bottom: calc($gap + $safe-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 2 * $gap - $safe-left - $safe-right));
+  max-height: calc(100% - 2 * $gap - $safe-top - $safe-bottom);
+  height: fit-content;
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: tokens.$panel;
+  border: 1px solid tokens.$border;
+  border-radius: 10px;
+  box-shadow: 0 10px 40px rgba(5, 8, 16, 0.35);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-user-select: text;
+  user-select: text;
+
+  .downhill--fallback & {
+    position: static;
+    transform: none;
+    width: min(520px, 100%);
+    max-height: none;
+  }
+
+  &__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem 1.1rem 0.5rem;
+  }
+
+  &__actions {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.75rem 1.1rem 0.9rem;
+    border-top: 1px solid tokens.$border;
+
+    .downhill-button--primary { flex: 1 1 8rem; }
+  }
+
+  &__eyebrow {
+    margin: 0;
+    color: tokens.$accent;
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  &__title {
+    margin: 0.15rem 0 0.4rem;
+    font-size: clamp(1.4rem, 5vw, 1.9rem);
+    line-height: 1.15;
+    &:focus { outline: none; }
+  }
+
+  &__blurb {
+    margin: 0 0 0.75rem;
+    color: tokens.$muted;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+}
+
+.downhill-grade {
+  margin: 0 0 0.5rem;
+  font-size: 0.76rem;
+  line-height: 1.5;
+
+  &__facts { color: tokens.$muted; }
+
+  &__badge {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.4rem;
+    vertical-align: -0.05rem;
+    background: #2e9c5f;
+
+    &--circle { border-radius: 50%; }
+    &--square { background: #2f6fd6; }
+    &--diamond, &--double-diamond { background: #111; transform: rotate(45deg) scale(0.85); }
+  }
+}
+
+.downhill-choice {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 0.35rem;
+    padding: 0;
+    color: tokens.$muted;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  &__options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+}
+
+.downhill-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.7rem 0.55rem 2rem;
+  border: 1px solid tokens.$border;
+  border-radius: 6px;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    top: 0.65rem;
+    left: 0.65rem;
+    margin: 0;
+    accent-color: tokens.$accent;
+  }
+
+  &:has(input:checked) {
+    border-color: tokens.$accent;
+    background: rgba(255, 179, 71, 0.1);
+  }
+
+  &:has(input:focus-visible) { outline: 2px solid tokens.$accent; outline-offset: 2px; }
+
+  &__name { font-weight: 700; font-size: 0.85rem; }
+  &__best { color: tokens.$muted; font-size: 0.7rem; }
+}
+
+.downhill-howto {
+  margin-bottom: 0.25rem;
+
+  &__title {
+    margin: 0 0 0.3rem;
+    color: tokens.$muted;
+    font-size: 0.7rem;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  &__list {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: tokens.$text;
+    font-size: 0.74rem;
+    line-height: 1.55;
+  }
+
+  kbd {
+    padding: 0 0.3rem;
+    border: 1px solid tokens.$border;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    font: inherit;
+    font-size: 0.7rem;
+  }
+}
+
+.downhill-result {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+
+  div { display: grid; gap: 0.1rem; }
+  dt { color: tokens.$muted; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  dd { margin: 0; font-size: 0.85rem; }
+
+  &__time { font-size: 2rem !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+  &__line { margin: 0 0 0.5rem; font-size: 0.85rem; line-height: 1.5; }
+}
+
+// Riding: time, gates and speed along the top, then Pause and Retry.
+.downhill-hud {
+  position: absolute;
+  z-index: 2;
+  top: calc(8px + $safe-top);
+  left: calc(8px + $safe-left);
+  right: calc(8px + $safe-right);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+
+  &__readouts {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    padding: 0.35rem 0.6rem;
+    border-radius: 8px;
+    background: tokens.$panel;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__item {
+    display: grid;
+    padding: 0 0.35rem;
+    min-width: 0;
+
+    dt { color: tokens.$muted; font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; }
+    dd { margin: 0; font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
+  }
+
+  &__missed { color: tokens.$accent; font-weight: 400; font-size: 0.75rem; }
+
+  &__buttons {
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  &__button.downhill-button:not(:hover) { background: tokens.$panel; }
+
+  // Icons only on narrow screens; the names stay for assistive technology.
+  @media (max-width: 560px) {
+    &__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    &__button { min-width: 44px; padding: 0.5rem; }
+    &__readouts { padding: 0.3rem 0.35rem; }
+    &__item { padding: 0 0.25rem; dd { font-size: 0.82rem; } }
+  }
+}
+
+// Touch: a steering pad and a brake button in the bottom corners, small
+// enough to leave the course ahead in view.
+.downhill-touch {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+
+  &__pad, &__brake {
+    position: absolute;
+    bottom: calc(14px + $safe-bottom);
+    pointer-events: auto;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    background: rgba(8, 16, 28, 0.55);
+    border: 1px solid rgba(230, 238, 245, 0.35);
+    color: tokens.$text;
+  }
+
+  &__pad {
+    left: calc(14px + $safe-left);
+    width: min(46vw, 210px);
+    height: 72px;
+    border-radius: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0.7rem;
+    box-sizing: border-box;
+  }
+
+  &__arrow { font-size: 0.8rem; opacity: 0.8; }
+
+  &__track {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    display: grid;
+    place-items: center;
+  }
+
+  &__knob {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(230, 238, 245, 0.85);
+    transition: transform 60ms linear;
+  }
+
+  &__brake {
+    right: calc(14px + $safe-right);
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+
+    &.is-pressed { background: rgba(255, 179, 71, 0.85); color: #1a1206; }
+  }
+}
+
+// Short landscape phones: a wider card with the two option groups side by
+// side, and smaller touch controls.
+@media (max-height: 520px) and (orientation: landscape) {
+  .downhill-screen {
+    width: min(640px, calc(100% - 2 * $gap - $safe-left - $safe-right));
+    &__body { padding-top: 0.75rem; }
+    &__title { font-size: 1.35rem; margin-bottom: 0.25rem; }
+    &__blurb { display: none; }
+  }
+
+  .downhill-touch {
+    &__pad { height: 60px; width: min(32vw, 200px); }
+    &__brake { width: 72px; height: 72px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .downhill-touch__knob { transition: none; }
+}

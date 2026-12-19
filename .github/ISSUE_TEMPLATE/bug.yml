@@ -1,0 +1,23 @@
+name: Bug report
+description: Something looks or behaves wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to see it
+      description: The address (a ?focus= link helps), and the steps.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser, device and operating system
+    validations:
+      required: true

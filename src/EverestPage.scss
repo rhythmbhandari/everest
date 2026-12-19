@@ -1,0 +1,1147 @@
+@use "./tokens";
+
+.everest-page {
+  position: fixed;
+  inset: 0;
+  background: tokens.$bg;
+  // `clip`, unlike `hidden`, can't be scrolled by find-in-page or
+  // scrollIntoView, which otherwise slide the whole view when 3D labels sit
+  // past the viewport edge. `hidden` stays for browsers without `clip`.
+  overflow: hidden;
+  overflow: clip;
+  color: tokens.$text;
+  font-family: tokens.$font;
+
+  &__loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    color: tokens.$muted;
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+}
+
+.everest-canvas {
+  position: absolute !important;
+  inset: 0;
+  touch-action: none;
+}
+
+$side-gutter: 0.5rem;
+
+.everest-overlay {
+  position: absolute;
+  inset: 0;
+  // Above the in-scene labels, whose z-index range tops out at 20.
+  z-index: 30;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: minmax(260px, calc(340px + #{$side-gutter})) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  // The side column runs to the bottom; the credit sits beside it.
+  grid-template-areas:
+    "header altitude"
+    "side   ."
+    "side   foot";
+  gap: 1rem;
+  padding: clamp(0.75rem, 2.2vw, 1.5rem);
+
+  &__header { grid-area: header; }
+
+  &__kana {
+    display: block;
+    font-size: 0.85rem;
+    color: tokens.$muted;
+    letter-spacing: 0.08em;
+  }
+
+  &__title {
+    margin: 0.1rem 0 0;
+    font-size: clamp(1.6rem, 3.2vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    line-height: 1.1;
+  }
+
+  &__sub {
+    margin: 0.25rem 0 0;
+    font-size: 0.72rem;
+    color: tokens.$muted;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  // The climb bar and toolbar stay put; only the panels below them scroll.
+  &__side {
+    grid-area: side;
+    align-self: start;
+    max-height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    pointer-events: auto;
+
+    > .everest-climb,
+    > .everest-overlay__actions { flex: none; margin-right: $side-gutter; }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+
+    // These buttons sit straight on the scene: a solid panel keeps the text
+    // readable over bright snow.
+    .everest-button:not(:hover) { background: tokens.$panel; }
+  }
+
+  // The column clips overflow, so focus rings are drawn inside these buttons.
+  &__toggle.everest-button:focus-visible,
+  .everest-share__button.everest-button:focus-visible { outline-offset: -3px; }
+  .everest-downhill-link.everest-button:focus-visible { outline-offset: -3px; }
+
+  // Scrolls vertically only. The gutter keeps a classic scrollbar off the
+  // controls, and the padding does the same for overlay scrollbars.
+  &__panels {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding-right: $side-gutter;
+    // Things scrolled into view, such as a focused control, land below the
+    // sticky tab strip instead of under it.
+    scroll-padding-top: 3.5rem;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+
+    &[hidden] { display: none; }
+  }
+
+  &__attribution {
+    grid-area: foot;
+    justify-self: end;
+    align-self: end;
+    max-width: min(720px, 100%);
+    min-width: 0;
+    padding: 0.4rem 0.7rem;
+    border-radius: 4px;
+    background: rgba(5, 10, 18, 0.7);
+    color: tokens.$muted;
+    font-size: 0.68rem;
+    line-height: 1.5;
+    pointer-events: auto;
+  }
+
+  &__credit { margin: 0; }
+
+  // Only on compact screens, where the credit is cut to one line.
+  &__credit-toggle { display: none; }
+}
+
+.everest-overlay__instruments {
+  grid-area: altitude;
+  justify-self: end;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.everest-refining {
+  margin: 0;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: tokens.$muted;
+
+  &:empty { display: none; }
+}
+
+.everest-compass {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.6rem 0.3rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: rgba(5, 10, 18, 0.6);
+  color: tokens.$text;
+  font: inherit;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  pointer-events: auto;
+
+  &:hover { border-color: tokens.$border; }
+  &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: 2px; }
+
+  &__rose { width: 2.1rem; height: 2.1rem; }
+  &__ring { fill: rgba(5, 10, 18, 0.5); stroke: tokens.$border; stroke-width: 1.5; }
+  &__north { fill: tokens.$accent; }
+  &__south { fill: tokens.$muted; }
+  &__n { fill: tokens.$text; font-family: tokens.$font; font-size: 7px; font-weight: 700; }
+  &__label { min-width: 4.5ch; text-align: left; color: tokens.$muted; }
+}
+
+.everest-altitude {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  background: rgba(5, 10, 18, 0.6);
+
+  &__label {
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: tokens.$muted;
+  }
+
+  &__value {
+    font-size: clamp(1.1rem, 2.2vw, 1.5rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__unit {
+    font-size: 0.75rem;
+    color: tokens.$muted;
+  }
+}
+
+.everest-panel {
+  background: tokens.$panel;
+  border: 1px solid tokens.$border;
+  border-radius: 6px;
+  padding: 0.9rem;
+  backdrop-filter: blur(6px);
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  &__title {
+    margin: 0;
+    font-family: tokens.$font;
+    font-size: 0.8rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  &__progress-text {
+    font-size: 0.72rem;
+    color: tokens.$muted;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__item {
+    box-sizing: border-box;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 0.7rem 1fr auto;
+    grid-template-areas: "dot name elev" ". state state";
+    align-items: center;
+    column-gap: 0.55rem;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: tokens.$text;
+    font: inherit;
+    font-size: 0.78rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover { background: rgba(255, 255, 255, 0.06); }
+    &.is-focused { border-color: rgba(255, 179, 71, 0.6); background: rgba(255, 179, 71, 0.08); }
+    &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: 1px; }
+  }
+
+  &__dot {
+    grid-area: dot;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    border: 1.5px solid tokens.$ahead;
+    &--done { background: tokens.$done; border-color: tokens.$done; }
+    &--current { background: tokens.$accent; border-color: tokens.$accent; box-shadow: 0 0 0 3px rgba(255, 179, 71, 0.25); }
+    &--next { border-color: #fff; }
+  }
+
+  &__name { grid-area: name; }
+  &__approx { color: tokens.$muted; }
+
+  &__elev {
+    grid-area: elev;
+    color: tokens.$muted;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__state {
+    grid-area: state;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: tokens.$accent;
+  }
+
+  &__detail {
+    margin: 0.7rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1.55;
+    color: tokens.$muted;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
+  }
+
+  &__status {
+    margin: 0.7rem 0 0;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: tokens.$text;
+  }
+}
+
+.everest-profile {
+  margin: 0.6rem 0 0.2rem;
+
+  &__chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: pan-y;
+  }
+
+  &__grid {
+    stroke: rgba(255, 255, 255, 0.1);
+    stroke-width: 1;
+    &--death { stroke: rgba(255, 179, 71, 0.45); stroke-dasharray: 3 3; }
+  }
+
+  &__tick {
+    fill: tokens.$muted;
+    font-family: tokens.$font;
+    font-size: 9.5px;
+  }
+
+  &__area { fill: rgba(143, 195, 230, 0.12); }
+
+  &__line {
+    fill: none;
+    stroke: tokens.$ahead;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    &--reached { stroke: tokens.$accent; }
+  }
+
+  &__landmark {
+    fill: tokens.$bg;
+    stroke: tokens.$muted;
+    stroke-width: 1;
+  }
+
+  &__stop {
+    fill: tokens.$bg;
+    stroke: tokens.$ahead;
+    stroke-width: 1.5;
+    &--done { fill: tokens.$done; stroke: tokens.$bg; }
+    &--current { fill: tokens.$accent; stroke: tokens.$bg; }
+    &--next { stroke: tokens.$accent; }
+    &.is-focused { stroke: tokens.$text; stroke-width: 2; }
+  }
+
+  &__hover {
+    line { stroke: rgba(230, 238, 245, 0.5); stroke-width: 1; }
+    circle { fill: tokens.$route; stroke: tokens.$bg; stroke-width: 1.5; }
+  }
+
+  &__chart:focus-visible {
+    outline: 2px solid tokens.$accent;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  &__caption {
+    margin-top: 0.15rem;
+    font-size: 0.65rem;
+    color: tokens.$muted;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.everest-acclim {
+  margin-top: 0.6rem;
+  font-size: 0.7rem;
+  line-height: 1.5;
+
+  &__label { color: tokens.$muted; letter-spacing: 0.08em; text-transform: uppercase; }
+  &__line { margin: 0.2rem 0 0; color: tokens.$text; }
+  &__line--muted { margin-top: 0.35rem; color: tokens.$muted; }
+  a { color: tokens.$muted; }
+}
+
+.everest-air {
+  margin-top: 0.6rem;
+  font-size: 0.7rem;
+
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  &__label { color: tokens.$muted; letter-spacing: 0.08em; text-transform: uppercase; }
+  &__value { color: tokens.$text; font-variant-numeric: tabular-nums; }
+
+  &__meter {
+    display: block;
+    width: 100%;
+    height: 0.3rem;
+    margin-top: 0.3rem;
+    border: 0;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.12);
+    appearance: none;
+
+    &::-webkit-meter-bar { background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 2px; height: 0.3rem; }
+    &::-webkit-meter-optimum-value { background: tokens.$ahead; border-radius: 2px; }
+    &::-moz-meter-bar { background: tokens.$ahead; border-radius: 2px; }
+  }
+
+  &__meta {
+    margin: 0.3rem 0 0;
+    color: tokens.$muted;
+    a { color: inherit; }
+  }
+
+  &--death &__value { color: tokens.$accent; }
+  &--death &__meter::-webkit-meter-optimum-value { background: tokens.$accent; }
+  &--death &__meter::-moz-meter-bar { background: tokens.$accent; }
+}
+
+.everest-button {
+  box-sizing: border-box;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid tokens.$border;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: tokens.$text;
+  font: inherit;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+
+  &:hover { background: rgba(255, 255, 255, 0.12); }
+  &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: 2px; }
+
+  // A finger needs a bigger target than a mouse pointer.
+  @media (pointer: coarse) { min-height: 44px; }
+
+  &--primary {
+    background: tokens.$accent;
+    border-color: tokens.$accent;
+    color: #1a1206;
+    font-weight: 600;
+    &:hover { background: tokens.$accent-hover; }
+  }
+}
+
+.everest-help {
+  background: tokens.$panel;
+  border: 1px solid tokens.$border;
+  border-radius: 6px;
+  // The summary carries the vertical padding, so the whole header row is the
+  // target: about 29 px with a mouse, 44 px on touch screens.
+  padding: 0 0.9rem;
+  font-size: 0.74rem;
+
+  &[open] { padding-bottom: 0.55rem; }
+
+  summary {
+    padding: 0.55rem 0;
+    cursor: pointer;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: -2px; }
+
+    @media (pointer: coarse) {
+      padding: 0;
+      line-height: 44px;
+    }
+  }
+
+  ul {
+    margin: 0.5rem 0 0.2rem;
+    padding-left: 1rem;
+    color: tokens.$muted;
+    line-height: 1.7;
+  }
+
+  strong { color: tokens.$text; font-weight: 600; }
+}
+
+.everest-sun {
+  background: tokens.$panel;
+  border: 1px solid tokens.$border;
+  border-radius: 6px;
+  padding: 0.6rem 0.9rem 0.7rem;
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  &__title {
+    margin: 0;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  &__time {
+    display: flex;
+    gap: 0.45rem;
+    align-items: baseline;
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__live {
+    color: tokens.$done;
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  &__slider {
+    width: 100%;
+    margin: 0.55rem 0 0.35rem;
+    accent-color: tokens.$accent;
+    cursor: pointer;
+    &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: 3px; }
+  }
+
+  &__foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 1.9rem;
+  }
+
+  &__readout {
+    margin: 0;
+    color: tokens.$muted;
+    font-size: 0.7rem;
+  }
+
+  &__reset { padding: 0.3rem 0.6rem; font-size: 0.68rem; }
+}
+
+.everest-pin-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid rgba(255, 179, 71, 0.45);
+  border-radius: 3px;
+  background: rgba(5, 12, 24, 0.88);
+  white-space: nowrap;
+  font-family: tokens.$font;
+  transform: translateY(-50%);
+
+  &__name {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: tokens.$text;
+    letter-spacing: 0.06em;
+  }
+
+  &__elev {
+    font-size: 0.62rem;
+    color: tokens.$muted;
+  }
+
+  &--route { border-color: tokens.$route; }
+}
+
+.everest-peak-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid rgba(169, 191, 208, 0.35);
+  border-radius: 3px;
+  background: rgba(5, 12, 24, 0.66);
+  color: tokens.$text;
+  font: inherit;
+  font-family: tokens.$font;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &__name { font-size: 0.62rem; letter-spacing: 0.06em; }
+  &__elev { display: none; font-size: 0.58rem; color: tokens.$muted; }
+
+  &:hover,
+  &.is-focused {
+    border-color: tokens.$ahead;
+    background: rgba(5, 12, 24, 0.9);
+    .everest-peak-label__elev { display: block; }
+  }
+}
+
+// The landmarks panel shares the peaks panel layout.
+.everest-peaks,
+.everest-landmarks {
+  &__toggle {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    margin: 0.55rem 0 0.35rem;
+    color: tokens.$muted;
+    cursor: pointer;
+    input { accent-color: tokens.$accent; }
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    box-sizing: border-box;
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.3rem 0.4rem;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: none;
+    color: tokens.$text;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover { background: rgba(255, 255, 255, 0.06); }
+    &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: 1px; }
+    &.is-focused { border-color: tokens.$ahead; }
+  }
+
+  &__elev { color: tokens.$muted; }
+
+  &__detail {
+    margin-top: 0.5rem;
+    color: tokens.$muted;
+    line-height: 1.6;
+    p { margin: 0 0 0.4rem; }
+  }
+
+  &__meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    a { color: tokens.$ahead; }
+  }
+
+  &__back { padding: 0.3rem 0.6rem; font-size: 0.68rem; }
+}
+
+.everest-history {
+  &__list {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__toggle {
+    box-sizing: border-box;
+    display: flex;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.3rem 0.4rem;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: tokens.$text;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover { background: rgba(255, 255, 255, 0.06); }
+    &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: 1px; }
+  }
+
+  &__year {
+    min-width: 2.6rem;
+    color: tokens.$accent;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__entry.is-open &__toggle { background: rgba(255, 255, 255, 0.06); }
+
+  &__body {
+    padding: 0.35rem 0.4rem 0.5rem;
+    color: tokens.$muted;
+    line-height: 1.6;
+    p { margin: 0 0 0.4rem; }
+  }
+
+  &__meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    a { color: tokens.$ahead; }
+  }
+
+  &__show { padding: 0.3rem 0.6rem; font-size: 0.68rem; }
+
+  &__heading {
+    margin: 0.8rem 0 0;
+    font-family: inherit;
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: tokens.$muted;
+  }
+}
+
+// Short screens (phones in landscape, small laptops with big zoom): a
+// one-line title, a narrower column and smaller instruments.
+@media (max-height: 520px) {
+  .everest-overlay {
+    grid-template-columns: minmax(240px, calc(300px + #{$side-gutter})) minmax(0, 1fr);
+    // The instruments reach down beside the column, so it starts right under
+    // the title instead of under the taller altitude and compass stack.
+    grid-template-areas:
+      "header altitude"
+      "side   altitude"
+      "side   foot";
+    gap: 0.5rem;
+
+    &__kana,
+    &__sub { display: none; }
+    &__title { font-size: 1.1rem; letter-spacing: 0.18em; }
+  }
+
+  .everest-altitude { padding: 0.35rem 0.6rem; }
+}
+
+// Phones held upright: the panels become a sheet under the view.
+@media (max-width: 720px) and (orientation: portrait) {
+  .everest-overlay {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "header altitude"
+      ".      ."
+      "side   side"
+      "foot   foot";
+    gap: 0.5rem;
+
+    // Open panels scroll in a sheet; closed, only the climb card stays.
+    &__side { max-height: 50vh; }
+    &__kana,
+    &__sub { display: none; }
+    &__title { font-size: 1.35rem; }
+    &__attribution { justify-self: stretch; }
+  }
+
+}
+
+// Compact screens (phones upright, short landscape screens): a smaller climb
+// card whose status line is read out but not shown (the button already names
+// the next step), and a one-line credit that expands. Matches COMPACT in
+// Overlay.jsx, where the panels start hidden.
+@media (max-width: 720px) and (orientation: portrait), (max-height: 520px) {
+  .everest-overlay {
+    .everest-climb {
+      padding: 0.5rem 0.65rem;
+
+      &__status.everest-panel__status {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      // Up to three buttons (rest, climb anyway, overview) wrap under the
+      // main one when they don't fit.
+      &__actions.everest-panel__actions {
+        flex-wrap: wrap;
+        margin-top: 0.45rem;
+      }
+
+      .everest-button--primary { flex: 1 1 auto; }
+    }
+
+    &__attribution {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.15rem 0.2rem 0.15rem 0.6rem;
+      font-size: 0.62rem;
+    }
+
+    &__credit {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    &__attribution.is-open {
+      align-items: flex-end;
+      .everest-overlay__credit { white-space: normal; }
+    }
+
+    &__credit-toggle {
+      display: block;
+      flex: none;
+      min-width: 44px;
+      min-height: 32px;
+      padding: 0 0.5rem;
+      border: 0;
+      background: none;
+      color: tokens.$text;
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+
+      &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: -2px; }
+      @media (pointer: coarse) { min-height: 44px; }
+    }
+  }
+}
+
+.everest-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.everest-weather {
+  &__intro,
+  &__credit {
+    color: tokens.$muted;
+    line-height: 1.6;
+  }
+
+  &__intro { margin: 0.5rem 0; }
+
+  &__status {
+    margin: 0.45rem 0 0;
+    color: tokens.$muted;
+    &:empty { display: none; }
+  }
+
+  &__now {
+    margin: 0.55rem 0 0;
+
+    div {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.15rem 0;
+    }
+
+    dt { color: tokens.$muted; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.68rem; }
+    dd { margin: 0; color: tokens.$text; font-variant-numeric: tabular-nums; text-align: right; }
+  }
+
+
+  &__days {
+    width: 100%;
+    margin-top: 0.55rem;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+
+    th, td { padding: 0.25rem 0; text-align: right; font-weight: normal; }
+    th:first-child { text-align: left; }
+    thead th { color: tokens.$muted; font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
+    tbody tr { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+  }
+
+  &__caption {
+    padding: 0.8rem 0 0.2rem;
+    color: tokens.$muted;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-align: left;
+    text-transform: uppercase;
+    margin: 0;
+    // Headings keep the panel font instead of the browser default.
+    font-family: inherit;
+    font-weight: normal;
+    line-height: 1.4;
+
+    &--first { padding-top: 0.55rem; }
+  }
+
+  &__load {
+    margin-top: 0.55rem;
+    &[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+  }
+
+  &__credit {
+    margin: 0.55rem 0 0;
+    font-size: 0.68rem;
+  }
+
+  a { color: tokens.$muted; }
+}
+
+// A link styled as a button: leaves for Everest Downhill.
+.everest-downhill-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.everest-share {
+  // The button and its status join the parent's wrapping row; the status
+  // takes a line of its own below the buttons.
+  display: contents;
+
+  &__status {
+    flex-basis: 100%;
+    margin: 0;
+    color: tokens.$muted;
+    font-size: 0.68rem;
+    overflow-wrap: anywhere;
+
+    &:empty { display: none; }
+
+    // Readable over bright snow on phones.
+    span {
+      display: inline-block;
+      padding: 0.2rem 0.45rem;
+      border-radius: 4px;
+      background: tokens.$panel;
+    }
+  }
+}
+
+// Tabs over the panels: one group at a time. The strip stays at the top of
+// the scrolling region.
+.everest-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid tokens.$border;
+  border-radius: 6px;
+  background: tokens.$panel;
+  backdrop-filter: blur(6px);
+
+  &__tab {
+    box-sizing: border-box;
+    flex: 1 1 0;
+    padding: 0.45rem 0.4rem;
+    text-align: center;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: tokens.$muted;
+    font: inherit;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover { color: tokens.$text; background: rgba(255, 255, 255, 0.06); }
+    &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: -2px; }
+
+    // Quieter than the orange climb button, which stays the main action.
+    &[aria-selected="true"] {
+      color: tokens.$text;
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 -2px 0 tokens.$accent;
+      font-weight: 600;
+    }
+
+    @media (pointer: coarse) { min-height: 44px; }
+  }
+}
+
+.everest-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  &[hidden] { display: none; }
+}
+
+// The route as a row of checkpoint buttons under the climb action. A track
+// behind the dots fills up to the last checkpoint reached.
+.everest-steps {
+  --everest-step-size: 28px;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  @media (pointer: coarse) { --everest-step-size: 44px; }
+
+  // The track runs between the first and last dot centres.
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--everest-step-size) / 2 - 1px);
+    left: calc(var(--everest-step-size) / 2);
+    height: 2px;
+    border-radius: 1px;
+  }
+
+  &::before {
+    right: calc(var(--everest-step-size) / 2);
+    background: tokens.$ahead;
+  }
+
+  &::after {
+    width: calc((100% - var(--everest-step-size)) * var(--everest-steps-done, 0));
+    background: tokens.$done;
+  }
+
+  li { position: relative; z-index: 1; }
+
+  &__step {
+    display: grid;
+    place-items: center;
+    width: var(--everest-step-size);
+    height: var(--everest-step-size);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+
+    &:focus-visible { outline: 2px solid tokens.$accent; outline-offset: -2px; }
+    &:hover .everest-steps__dot { transform: scale(1.15); }
+  }
+
+  &__dot {
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid tokens.$ahead;
+    background: tokens.$bg;
+    transition: transform 0.15s;
+
+    @media (prefers-reduced-motion: reduce) { transition: none; }
+  }
+
+  &__step--done &__dot { background: tokens.$done; border-color: tokens.$done; }
+  &__step--current &__dot { background: tokens.$accent; border-color: tokens.$accent; }
+  &__step--next &__dot { border-color: #fff; }
+
+  // The selected checkpoint gets a ring, whatever its state.
+  &__step.is-selected &__dot { box-shadow: 0 0 0 2px tokens.$bg, 0 0 0 4px tokens.$text; }
+}
+
+// The climb's progress and next action. Outside the scrolling panels in the
+// 3D view, docked to the bottom of the screen in the fallback.
+.everest-climb {
+  box-sizing: border-box;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid tokens.$border;
+  border-radius: 6px;
+  background: tokens.$panel;
+  backdrop-filter: blur(6px);
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  &__where {
+    font-size: 0.78rem;
+    color: tokens.$text;
+    font-variant-numeric: tabular-nums;
+  }
+
+
+  &__actions.everest-panel__actions { margin-top: 0.5rem; }
+
+  // Nights against the acclimatisation guideline.
+  &__pace {
+    margin: 0.3rem 0 0;
+    color: tokens.$muted;
+    font-size: 0.7rem;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+
+    &:empty { display: none; }
+  }
+
+  &__status.everest-panel__status {
+    margin: 0.45rem 0 0;
+    color: tokens.$muted;
+  }
+
+  &--docked {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    padding: 0.6rem max(1rem, calc((100% - 960px) / 2)) calc(0.6rem + env(safe-area-inset-bottom));
+    background: rgba(8, 16, 28, 0.96);
+  }
+}
+
+// The terrain licence link after the credit, in the overlay and the fallback.
+.everest-licence-link { color: inherit; }

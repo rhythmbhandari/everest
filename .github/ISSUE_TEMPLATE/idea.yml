@@ -1,0 +1,15 @@
+name: Idea
+description: A new place, feature or improvement
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and what is it for?
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: For a new fact or place, where it comes from.
