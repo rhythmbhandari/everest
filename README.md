@@ -25,6 +25,8 @@ pnpm install
 pnpm dev      # http://localhost:5173/
 ```
 
+No API keys, accounts or `.env` file needed: the terrain ships in the repo, and the weather comes from Open-Meteo's keyless free API.
+
 | Command | What it does |
 |---|---|
 | `pnpm test` | Node tests: terrain decoding and orientation, checkpoint and peak heights against the terrain, the climb, the sun, the air model, weather interpolation, Downhill's physics and scoring |

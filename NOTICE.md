@@ -21,7 +21,7 @@ This project is not affiliated with or endorsed by any of them. The full credit 
 
 ## Weather: Open-Meteo
 
-The "Mountain weather" panel loads the NOAA GFS forecast from [Open-Meteo](https://open-meteo.com/) only when a visitor presses "Load forecast". The data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and the panel credits it. Open-Meteo's free API is for non-commercial use (up to 10,000 calls a day). If you run a fork commercially, you need one of [their API plans](https://open-meteo.com/en/pricing).
+The "Mountain weather" panel loads the NOAA GFS forecast from [Open-Meteo](https://open-meteo.com/) only when a visitor presses "Load forecast". The data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and the panel credits it. Open-Meteo's free API is for non-commercial use (up to 10,000 calls a day). If you run a fork commercially, you need one of [their API plans](https://open-meteo.com/en/pricing). Paid plans use an API key: keep it on a small server that forwards the request, not in the browser code.
 
 ## Facts and history
 
